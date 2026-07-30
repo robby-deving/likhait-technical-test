@@ -2,30 +2,33 @@
  * API service for communicating with the backend
  */
 
-import { Expense, ExpenseFormData } from "../types";
+import { Expense, ExpenseFormData, PaginatedExpenses } from "../types";
 
 const API_BASE_URL = "http://localhost:3000/api";
 
 /**
- * Fetch all expenses
+ * Fetch all expenses (unpaginated — kept for internal use)
  */
 export async function fetchExpenses(): Promise<Expense[]> {
   const response = await fetch(`${API_BASE_URL}/expenses`);
   if (!response.ok) {
     throw new Error("Failed to fetch expenses");
   }
-  return response.json();
+  const data = await response.json();
+  return data.expenses ?? data;
 }
 
 /**
- * Fetch expenses for a specific year and month
+ * Fetch expenses for a specific year and month with server-side pagination
  */
 export async function getExpenses(
   year: number,
   month: number,
-): Promise<Expense[]> {
+  page = 1,
+  perPage = 10,
+): Promise<PaginatedExpenses> {
   const response = await fetch(
-    `${API_BASE_URL}/expenses?year=${year}&month=${month}`,
+    `${API_BASE_URL}/expenses?year=${year}&month=${month}&page=${page}&per_page=${perPage}`,
   );
   if (!response.ok) {
     throw new Error("Failed to fetch expenses");
