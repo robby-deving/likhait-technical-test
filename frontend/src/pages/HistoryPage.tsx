@@ -1,59 +1,72 @@
 import React, { useState, useEffect } from "react";
 import { getExpenses, createExpense } from "../services/api";
-import { Expense, ExpenseFormData } from "../types";
+import { Expense, ExpenseFormData, PaginationMeta } from "../types";
 import YearNavigation from "../components/YearNavigation";
 import { MonthNavigation } from "../components/MonthNavigation";
 import CategoryBreakdown from "../components/CategoryBreakdown";
 import { CalendarExpenseTable } from "../components/CalendarExpenseTable";
 import { ExpenseForm } from "../components/ExpenseForm";
-import { Modal, Button } from "../vibes";
+import { AddCategoryModal } from "../components/AddCategoryModal";
+import { Modal, Button, Pagination } from "../vibes";
 import { COLORS } from "../constants/colors";
 
 const HistoryPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    current_page: 1,
+    per_page: 10,
+    total_count: 0,
+    total_pages: 1,
+  });
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
 
-  // Get year and month from URL params, default to current date if not provided
+  // Get year, month, and page from URL params, default to current date if not provided
   const getInitialYearMonth = () => {
     const params = new URLSearchParams(window.location.search);
     const currentDate = new Date();
     const yearParam = params.get("year");
     const monthParam = params.get("month");
+    const pageParam = params.get("page");
 
     return {
       year: yearParam ? parseInt(yearParam) : currentDate.getFullYear(),
       month: monthParam ? parseInt(monthParam) : currentDate.getMonth() + 1,
+      page: pageParam ? parseInt(pageParam) : 1,
     };
   };
 
   const initial = getInitialYearMonth();
   const [selectedYear, setSelectedYear] = useState(initial.year);
   const [selectedMonth, setSelectedMonth] = useState(initial.month);
+  const [currentPage, setCurrentPage] = useState(initial.page);
 
-  // Update URL when year or month changes
-  const updateURL = (year: number, month: number) => {
+  // Update URL when year, month, or page changes
+  const updateURL = (year: number, month: number, page: number) => {
     const params = new URLSearchParams();
     params.set("year", year.toString());
     params.set("month", month.toString());
+    params.set("page", page.toString());
     const newURL = `${window.location.pathname}?${params.toString()}`;
     window.history.pushState({}, "", newURL);
   };
 
   // Initialize URL params if not present
   useEffect(() => {
-    updateURL(selectedYear, selectedMonth);
+    updateURL(selectedYear, selectedMonth, currentPage);
   }, []);
 
   useEffect(() => {
     fetchExpenses();
-  }, [selectedYear, selectedMonth]);
+  }, [selectedYear, selectedMonth, currentPage]);
 
   const fetchExpenses = async () => {
     try {
       setLoading(true);
-      const data = await getExpenses(selectedYear, selectedMonth);
-      setExpenses(data);
+      const data = await getExpenses(selectedYear, selectedMonth, currentPage);
+      setExpenses(data.expenses);
+      setPagination(data.pagination);
     } catch (error) {
       console.error("Error fetching expenses:", error);
     } finally {
@@ -63,12 +76,19 @@ const HistoryPage: React.FC = () => {
 
   const handleYearChange = (year: number) => {
     setSelectedYear(year);
-    updateURL(year, selectedMonth);
+    setCurrentPage(1);
+    updateURL(year, selectedMonth, 1);
   };
 
   const handleMonthChange = (month: number) => {
     setSelectedMonth(month);
-    updateURL(selectedYear, month);
+    setCurrentPage(1);
+    updateURL(selectedYear, month, 1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    updateURL(selectedYear, selectedMonth, page);
   };
 
   const handleAddExpense = async (data: ExpenseFormData) => {
@@ -148,6 +168,9 @@ const HistoryPage: React.FC = () => {
             onYearChange={handleYearChange}
           />
         </div>
+        <Button variant="secondary" onClick={() => setIsAddCategoryOpen(true)}>
+          Add Category
+        </Button>
         <Button variant="primary" onClick={() => setIsModalOpen(true)}>
           Add Expense
         </Button>
@@ -174,6 +197,11 @@ const HistoryPage: React.FC = () => {
                 expenses={expenses}
                 onExpenseUpdated={fetchExpenses}
               />
+              <Pagination
+                currentPage={pagination.current_page}
+                totalPages={pagination.total_pages}
+                onPageChange={handlePageChange}
+              />
             </div>
           </>
         )}
@@ -189,6 +217,12 @@ const HistoryPage: React.FC = () => {
           onCancel={() => setIsModalOpen(false)}
         />
       </Modal>
+
+      <AddCategoryModal
+        isOpen={isAddCategoryOpen}
+        onClose={() => setIsAddCategoryOpen(false)}
+        onCategoryAdded={() => setIsAddCategoryOpen(false)}
+      />
     </div>
   );
 };

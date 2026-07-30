@@ -9,16 +9,22 @@ WORKDIR /rails
 
 # Install base packages
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential ca-certificates default-mysql-client default-libmysqlclient-dev git && \
+    apt-get install --no-install-recommends -y \
+      build-essential \
+      ca-certificates \
+      default-mysql-client \
+      default-libmysqlclient-dev \
+      git \
+      libyaml-dev \
+      pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Install application gems
 COPY Gemfile Gemfile.lock ./
 
-# Configure bundler and install gems with retry logic
-RUN bundle config set --local deployment 'false' && \
-    bundle config set --local path 'vendor/bundle' && \
-    bundle install --jobs 4 --retry 3
+# Install gems into the default Ruby image gem path (/usr/local/bundle)
+# so the backend_gems volume and the installed gems share the same location.
+RUN bundle install --jobs 4 --retry 3
 
 # Copy application code
 COPY . .
@@ -31,4 +37,4 @@ ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 
 # Start the server by default
 EXPOSE 3000
-CMD ["rails", "server", "-b", "0.0.0.0"]
+CMD ["bundle", "exec", "rails", "server", "-b", "0.0.0.0"]
