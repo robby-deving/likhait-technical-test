@@ -1,18 +1,41 @@
 class Api::ExpensesController < ApplicationController
+  PER_PAGE = 10
+
   def index
-    expenses = Expense.includes(:category).order(created_at: :desc)
+    expenses = Expense.includes(:category).order(date: :desc, created_at: :desc)
 
     if params[:year].present? && params[:month].present?
-      year = params[:year].to_i
+      year  = params[:year].to_i
       month = params[:month].to_i
 
       start_date = Date.new(year, month, 1)
-      end_date = start_date.end_of_month
+      end_date   = start_date.end_of_month
 
-      expenses = expenses.where(created_at: start_date.beginning_of_day..end_date.end_of_day)
+      expenses = expenses.where(date: start_date..end_date)
+    elsif params[:year].present?
+      year       = params[:year].to_i
+      start_date = Date.new(year, 1, 1)
+      end_date   = Date.new(year, 12, 31)
+
+      expenses = expenses.where(date: start_date..end_date)
     end
 
-    render json: expenses.map { |expense| format_expense(expense) }
+    per_page    = [[1, (params[:per_page] || PER_PAGE).to_i].max, 100].min
+    page        = [1, (params[:page] || 1).to_i].max
+    total_count = expenses.count
+    total_pages = (total_count / per_page.to_f).ceil
+
+    paginated = expenses.offset((page - 1) * per_page).limit(per_page)
+
+    render json: {
+      expenses: paginated.map { |expense| format_expense(expense) },
+      pagination: {
+        current_page: page,
+        per_page:     per_page,
+        total_count:  total_count,
+        total_pages:  total_pages
+      }
+    }
   end
 
   def create
