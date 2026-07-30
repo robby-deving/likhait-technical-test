@@ -51,6 +51,25 @@ RSpec.describe "Api::Expenses", type: :request do
       expect(json["pagination"]["current_page"]).to eq(2)
     end
 
+    it "caps per_page at 100 when an excessive value is given" do
+      get "/api/expenses", params: { per_page: 1_000_000 }
+
+      json = JSON.parse(response.body)
+      expect(json["pagination"]["per_page"]).to eq(100)
+    end
+
+    it "floors per_page to 1 when zero or a negative value is given" do
+      get "/api/expenses", params: { per_page: 0 }
+
+      json = JSON.parse(response.body)
+      expect(json["pagination"]["per_page"]).to eq(1)
+
+      get "/api/expenses", params: { per_page: -5 }
+
+      json = JSON.parse(response.body)
+      expect(json["pagination"]["per_page"]).to eq(1)
+    end
+
     # BUG-001: expenses must be ordered by date descending so the most recent appears first
     it "returns expenses ordered by date descending" do
       older_expense = Expense.create!(description: "Old Coffee", amount: 10.00, category: food_category, date: 7.days.ago)

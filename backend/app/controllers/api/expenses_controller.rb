@@ -20,7 +20,7 @@ class Api::ExpensesController < ApplicationController
       expenses = expenses.where(date: start_date..end_date)
     end
 
-    per_page    = (params[:per_page] || PER_PAGE).to_i
+    per_page    = [[1, (params[:per_page] || PER_PAGE).to_i].max, 100].min
     page        = [1, (params[:page] || 1).to_i].max
     total_count = expenses.count
     total_pages = (total_count / per_page.to_f).ceil
