@@ -99,6 +99,72 @@ RSpec.describe "Api::Expenses", type: :request do
 
         expect(response).to have_http_status(:created)
       end
+
+      it "rejects a future date" do
+        future_params = {
+          expense: {
+            description: "Future expense",
+            amount: 50.00,
+            category_id: food_category.id,
+            date: 1.day.from_now.to_date
+          }
+        }
+
+        expect {
+          post "/api/expenses", params: future_params, as: :json
+        }.not_to change(Expense, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        json = JSON.parse(response.body)
+        expect(json["errors"]).to include("Date cannot be in the future")
+      end
+
+      it "rejects a date far in the future" do
+        future_params = {
+          expense: {
+            description: "Way future expense",
+            amount: 75.00,
+            category_id: food_category.id,
+            date: 1.year.from_now.to_date
+          }
+        }
+
+        expect {
+          post "/api/expenses", params: future_params, as: :json
+        }.not_to change(Expense, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+  end
+
+  describe "PUT /api/expenses/:id" do
+    let!(:expense) { Expense.create!(description: "Groceries", amount: 60.00, category: food_category, date: Date.today) }
+
+    it "rejects updating an expense to a future date" do
+      put "/api/expenses/#{expense.id}",
+          params: { expense: { date: 1.day.from_now.to_date } },
+          as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      json = JSON.parse(response.body)
+      expect(json["errors"]).to include("Date cannot be in the future")
+    end
+
+    it "allows updating an expense to today" do
+      put "/api/expenses/#{expense.id}",
+          params: { expense: { date: Date.today } },
+          as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "allows updating an expense to a past date" do
+      put "/api/expenses/#{expense.id}",
+          params: { expense: { date: 7.days.ago.to_date } },
+          as: :json
+
+      expect(response).to have_http_status(:ok)
     end
   end
 end
